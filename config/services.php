@@ -33,6 +33,12 @@ return [
     'crm_api' => [
         'url' => env('CRM_API_URL'),
         'token' => env('CRM_API_TOKEN'),
+
+        // Tempo máximo (segundos) de espera por uma resposta do CRM central
+        'timeout' => (int) env('CRM_API_TIMEOUT', 5),
+
+        // Tempo (segundos) que origens e status do funil ficam em cache
+        'lookup_cache_ttl' => (int) env('CRM_LOOKUP_CACHE_TTL', 3600),
     ],
 
 ];
