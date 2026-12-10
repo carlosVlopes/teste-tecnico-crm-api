@@ -25,8 +25,11 @@ class StoreLeadRequest extends FormRequest
      */
     public function rules()
     {
-        // As origens são cadastradas pelo marketing no CRM central
-        $sources = (new CrmApiClient())->getSources();
+        $crm = new CrmApiClient();
+
+        // Origens e status do funil são mantidos no CRM central
+        $sources = $crm->getSources();
+        $statuses = $crm->getStatuses();
 
         return [
             'name' => 'required|string|max:255',
@@ -34,7 +37,7 @@ class StoreLeadRequest extends FormRequest
             'phone' => 'nullable|string|max:20',
             'company' => 'nullable|string|max:255',
             'source' => ['required', Rule::in($sources)],
-            'status' => 'nullable|string',
+            'status' => ['nullable', Rule::in($statuses)],
             'notes' => 'nullable|string',
         ];
     }
