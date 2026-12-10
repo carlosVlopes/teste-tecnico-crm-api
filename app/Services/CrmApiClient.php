@@ -29,4 +29,13 @@ class CrmApiClient
 
         return collect($response->json('data'))->pluck('code')->all();
     }
+
+    public function getStatuses(): array
+    {
+        $response = Http::withToken(config('services.crm_api.token'))
+            ->acceptJson()
+            ->get(config('services.crm_api.url') . '/statuses');
+
+        return collect($response->json('data'))->pluck('code')->all();
+    }
 }

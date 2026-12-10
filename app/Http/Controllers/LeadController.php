@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreLeadRequest;
 use App\Http\Resources\LeadResource;
 use App\Models\Lead;
+use App\Services\CrmApiClient;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class LeadController extends Controller
 {
@@ -56,6 +58,8 @@ class LeadController extends Controller
     {
         $data = $request->validated();
 
+        $data['status'] = $data['status'] ?? 'NEW';
+
         $lead = Lead::create($data);
 
         return response()->json($lead, 201);
@@ -69,13 +73,15 @@ class LeadController extends Controller
             return response()->json(['error' => 'Lead not found'], 404);
         }
 
+        $statuses = $request->has('status') ? (new CrmApiClient())->getStatuses() : [];
+
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'email' => 'sometimes|required|email|unique:leads,email',
             'phone' => 'nullable|string',
             'company' => 'nullable|string',
             'source' => 'sometimes|string',
-            'status' => 'sometimes|in:' . implode(',', Lead::STATUSES),
+            'status' => ['sometimes', Rule::in($statuses)],
             'notes' => 'nullable|string',
         ]);
 

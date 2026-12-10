@@ -18,7 +18,11 @@ class LeadApiTest extends TestCase
         $this->withHeader('X-Api-Key', 'test-key');
     }
 
-    private function fakeSources()
+    /**
+     * Simula as tabelas de apoio do CRM central (origens e status do funil),
+     * consultadas pelo StoreLeadRequest na validação.
+     */
+    private function fakeCrmLookups()
     {
         Http::fake([
             '*/sources' => Http::response([
@@ -26,6 +30,16 @@ class LeadApiTest extends TestCase
                     ['code' => 'WEBSITE', 'label' => 'Site'],
                     ['code' => 'INSTAGRAM', 'label' => 'Instagram'],
                     ['code' => 'WHATSAPP', 'label' => 'WhatsApp'],
+                ],
+            ]),
+            '*/statuses' => Http::response([
+                'data' => [
+                    ['code' => 'NEW', 'label' => 'Novo', 'order' => 1, 'final' => false],
+                    ['code' => 'CONTACTED', 'label' => 'Contatado', 'order' => 2, 'final' => false],
+                    ['code' => 'QUALIFIED', 'label' => 'Qualificado', 'order' => 3, 'final' => false],
+                    ['code' => 'PROPOSAL', 'label' => 'Proposta enviada', 'order' => 4, 'final' => false],
+                    ['code' => 'WON', 'label' => 'Ganho', 'order' => 5, 'final' => true],
+                    ['code' => 'LOST', 'label' => 'Perdido', 'order' => 6, 'final' => true],
                 ],
             ]),
         ]);
@@ -107,7 +121,7 @@ class LeadApiTest extends TestCase
 
     public function test_can_create_lead()
     {
-        $this->fakeSources();
+        $this->fakeCrmLookups();
 
         $response = $this->postJson('/api/leads', [
             'name' => 'Carlos Lima',
@@ -126,7 +140,7 @@ class LeadApiTest extends TestCase
 
     public function test_create_lead_requires_name()
     {
-        $this->fakeSources();
+        $this->fakeCrmLookups();
 
         $response = $this->postJson('/api/leads', [
             'email' => 'sem.nome@example.com',
@@ -138,7 +152,7 @@ class LeadApiTest extends TestCase
 
     public function test_create_lead_requires_valid_source()
     {
-        $this->fakeSources();
+        $this->fakeCrmLookups();
 
         $response = $this->postJson('/api/leads', [
             'name' => 'Ana Costa',
@@ -152,6 +166,8 @@ class LeadApiTest extends TestCase
 
     public function test_can_update_lead()
     {
+        $this->fakeCrmLookups();
+
         $lead = Lead::factory()->create(['status' => 'NEW']);
 
         $response = $this->putJson('/api/leads/' . $lead->id, [
@@ -177,7 +193,7 @@ class LeadApiTest extends TestCase
 
     public function test_create_ignores_fields_controlled_by_sync()
     {
-        $this->fakeSources();
+        $this->fakeCrmLookups();
 
         $response = $this->postJson('/api/leads', [
             'name' => 'Intruso',
@@ -214,6 +230,131 @@ class LeadApiTest extends TestCase
             'external_id' => 10,
             'raw_payload' => null,
         ]);
+    }
+
+    public function test_create_lead_rejects_invalid_status()
+    {
+        $this->fakeCrmLookups();
+
+        $response = $this->postJson('/api/leads', [
+            'name' => 'Ana Costa',
+            'email' => 'ana.costa@example.com',
+            'source' => 'WEBSITE',
+            'status' => 'BANANA',
+        ]);
+
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrors('status');
+    }
+
+    public function test_create_lead_with_valid_status()
+    {
+        $this->fakeCrmLookups();
+
+        $response = $this->postJson('/api/leads', [
+            'name' => 'Ana Costa',
+            'email' => 'ana.costa@example.com',
+            'source' => 'WEBSITE',
+            'status' => 'QUALIFIED',
+        ]);
+
+        $response->assertStatus(201);
+        $this->assertDatabaseHas('leads', ['email' => 'ana.costa@example.com', 'status' => 'QUALIFIED']);
+    }
+
+    public function test_create_lead_accepts_status_defined_only_in_crm()
+    {
+        Http::fake([
+            '*/sources' => Http::response(['data' => [['code' => 'WEBSITE', 'label' => 'Site']]]),
+            '*/statuses' => Http::response(['data' => [
+                ['code' => 'NEW', 'label' => 'Novo', 'order' => 1, 'final' => false],
+                ['code' => 'NEGOTIATION', 'label' => 'Em negociação', 'order' => 2, 'final' => false],
+            ]]),
+        ]);
+
+        $response = $this->postJson('/api/leads', [
+            'name' => 'Ana Costa',
+            'email' => 'ana.costa@example.com',
+            'source' => 'WEBSITE',
+            'status' => 'NEGOTIATION',
+        ]);
+
+        $response->assertStatus(201);
+        $this->assertDatabaseHas('leads', ['email' => 'ana.costa@example.com', 'status' => 'NEGOTIATION']);
+    }
+
+    public function test_create_lead_with_null_status_defaults_to_new()
+    {
+        $this->fakeCrmLookups();
+
+        $response = $this->postJson('/api/leads', [
+            'name' => 'Ana Costa',
+            'email' => 'ana.costa@example.com',
+            'source' => 'WEBSITE',
+            'status' => null,
+        ]);
+
+        $response->assertStatus(201);
+        $this->assertDatabaseHas('leads', ['email' => 'ana.costa@example.com', 'status' => 'NEW']);
+    }
+
+    public function test_create_lead_without_status_defaults_to_new()
+    {
+        $this->fakeCrmLookups();
+
+        $response = $this->postJson('/api/leads', [
+            'name' => 'Ana Costa',
+            'email' => 'ana.costa@example.com',
+            'source' => 'WEBSITE',
+        ]);
+
+        $response->assertStatus(201);
+        $this->assertDatabaseHas('leads', ['email' => 'ana.costa@example.com', 'status' => 'NEW']);
+    }
+
+    public function test_update_rejects_invalid_status()
+    {
+        $this->fakeCrmLookups();
+        $lead = Lead::factory()->create(['status' => 'NEW']);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'status' => 'BANANA',
+        ]);
+
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrors('status');
+        $this->assertDatabaseHas('leads', ['id' => $lead->id, 'status' => 'NEW']);
+    }
+
+    public function test_update_accepts_status_defined_only_in_crm()
+    {
+        Http::fake([
+            '*/statuses' => Http::response(['data' => [
+                ['code' => 'NEW', 'label' => 'Novo', 'order' => 1, 'final' => false],
+                ['code' => 'NEGOTIATION', 'label' => 'Em negociação', 'order' => 2, 'final' => false],
+            ]]),
+        ]);
+        $lead = Lead::factory()->create(['status' => 'NEW']);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'status' => 'NEGOTIATION',
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('leads', ['id' => $lead->id, 'status' => 'NEGOTIATION']);
+    }
+
+    public function test_update_without_status_does_not_call_crm()
+    {
+        Http::fake();
+        $lead = Lead::factory()->create(['status' => 'NEW']);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'notes' => 'Só uma anotação',
+        ]);
+
+        $response->assertStatus(200);
+        Http::assertNothingSent();
     }
 
     public function test_sync_command_imports_leads_from_crm()
