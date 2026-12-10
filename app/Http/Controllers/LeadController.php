@@ -77,7 +77,7 @@ class LeadController extends Controller
 
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'email' => 'sometimes|required|email|unique:leads,email',
+            'email' => ['sometimes', 'required', 'email', Rule::unique('leads', 'email')->ignore($lead->id)],
             'phone' => 'nullable|string',
             'company' => 'nullable|string',
             'source' => 'sometimes|string',
