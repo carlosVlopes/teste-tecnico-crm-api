@@ -175,6 +175,47 @@ class LeadApiTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_create_ignores_fields_controlled_by_sync()
+    {
+        $this->fakeSources();
+
+        $response = $this->postJson('/api/leads', [
+            'name' => 'Intruso',
+            'email' => 'intruso@example.com',
+            'source' => 'WEBSITE',
+            'external_id' => 10,
+            'raw_payload' => 'payload forjado',
+            'synced_at' => '2026-01-01 00:00:00',
+        ]);
+
+        $response->assertStatus(201);
+        $this->assertDatabaseHas('leads', [
+            'email' => 'intruso@example.com',
+            'external_id' => null,
+            'raw_payload' => null,
+            'synced_at' => null,
+        ]);
+    }
+
+    public function test_update_ignores_fields_controlled_by_sync()
+    {
+        $lead = Lead::factory()->create(['external_id' => 10, 'status' => 'NEW']);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'notes' => 'Atualização legítima',
+            'external_id' => 999,
+            'raw_payload' => 'payload forjado',
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('leads', [
+            'id' => $lead->id,
+            'notes' => 'Atualização legítima',
+            'external_id' => 10,
+            'raw_payload' => null,
+        ]);
+    }
+
     public function test_sync_command_imports_leads_from_crm()
     {
         Http::fake([
