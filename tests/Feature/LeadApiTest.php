@@ -195,12 +195,60 @@ class LeadApiTest extends TestCase
 
     public function test_can_search_leads()
     {
-        Lead::factory()->create(['name' => 'João Pereira']);
-        Lead::factory()->create(['name' => 'Maria Souza']);
+        $this->searchableLead('João Pereira', 'lead1@example.com', 'Loja 1');
+        $this->searchableLead('Maria Souza', 'lead2@example.com', 'Loja 2');
 
         $response = $this->getJson('/api/leads?search=João');
 
         $response->assertStatus(200);
+        $response->assertJsonCount(1, 'data');
+        $response->assertJsonPath('data.0.name', 'João Pereira');
+    }
+
+    public function test_search_matches_name_email_or_company()
+    {
+        $this->searchableLead('Ana Quasimodo', 'ana@example.com', 'Loja A');
+        $this->searchableLead('Bruno Lima', 'bruno.quasimodo@example.com', 'Loja B');
+        $this->searchableLead('Carla Rocha', 'carla@example.com', 'Quasimodo & Filhos');
+        $this->searchableLead('Diego Alves', 'diego@example.com', 'Loja D');
+
+        $response = $this->getJson('/api/leads?search=Quasimodo');
+
+        $response->assertJsonCount(3, 'data');
+        $response->assertJsonPath('meta.total', 3);
+    }
+
+    public function test_search_does_not_override_status_and_source_filters()
+    {
+        $byName = $this->searchableLead('Ana Quasimodo', 'ana@example.com', 'Loja A', 'WON', 'WEBSITE');
+        $byEmail = $this->searchableLead('Diego Alves', 'quasimodo@example.com', 'Loja D', 'WON', 'WEBSITE');
+        $this->searchableLead('Bruno Quasimodo', 'bruno@example.com', 'Loja B', 'NEW', 'WEBSITE');
+        $this->searchableLead('Carla Quasimodo', 'carla@example.com', 'Loja C', 'WON', 'INSTAGRAM');
+        $this->searchableLead('Eva Rocha', 'eva@example.com', 'Loja E', 'WON', 'WEBSITE');
+        // Bate pela empresa, mas o status e a source são outros: o OR solto trazia este lead
+        $this->searchableLead('Fabio Nunes', 'fabio@example.com', 'Quasimodo Ltda', 'LOST', 'INSTAGRAM');
+
+        $response = $this->getJson('/api/leads?status=WON&source=WEBSITE&search=Quasimodo');
+
+        $response->assertJsonPath('meta.total', 2);
+        $this->assertEqualsCanonicalizing([$byName->id, $byEmail->id], $response->json('data.*.id'));
+    }
+
+    /**
+     * Fixa todos os campos que a busca lê: a factory usa pt_BR e pode gerar o termo buscado por acaso.
+     */
+    private function searchableLead(string $name, string $email, string $company, string $status = 'NEW', string $source = 'WEBSITE'): Lead
+    {
+        return Lead::factory()->create(compact('name', 'email', 'company', 'status', 'source'));
+    }
+
+    public function test_empty_filters_are_ignored()
+    {
+        Lead::factory()->count(3)->create();
+
+        $response = $this->getJson('/api/leads?status=&source=');
+
+        $response->assertJsonCount(3, 'data');
     }
 
     public function test_can_show_lead()
