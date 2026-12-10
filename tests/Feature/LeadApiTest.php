@@ -312,6 +312,34 @@ class LeadApiTest extends TestCase
         $this->assertDatabaseHas('leads', ['email' => 'ana.costa@example.com', 'status' => 'NEW']);
     }
 
+    public function test_update_accepts_the_lead_own_email()
+    {
+        $this->fakeCrmLookups();
+
+        $lead = Lead::factory()->create(['email' => 'mesmo@example.com', 'status' => 'NEW']);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'email' => 'mesmo@example.com',
+            'status' => 'CONTACTED',
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('leads', ['id' => $lead->id, 'status' => 'CONTACTED']);
+    }
+
+    public function test_update_rejects_email_of_another_lead()
+    {
+        Lead::factory()->create(['email' => 'ocupado@example.com']);
+        $lead = Lead::factory()->create(['status' => 'NEW']);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'email' => 'ocupado@example.com',
+        ]);
+
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrors('email');
+    }
+
     public function test_update_rejects_invalid_status()
     {
         $this->fakeCrmLookups();
