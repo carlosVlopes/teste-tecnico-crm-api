@@ -69,6 +69,107 @@ class LeadApiTest extends TestCase
         $response->assertJsonCount(3, 'data');
     }
 
+    public function test_list_leads_is_paginated_like_crm_central()
+    {
+        Lead::factory()->count(60)->create();
+
+        $response = $this->getJson('/api/leads');
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(50, 'data');
+        $response->assertJsonPath('meta', [
+            'current_page' => 1,
+            'per_page' => 50,
+            'total' => 60,
+            'last_page' => 2,
+        ]);
+        $response->assertJsonPath('total', 60);
+        $response->assertJsonStructure(['data', 'meta', 'total', 'summary']);
+    }
+
+    public function test_list_leads_accepts_page_and_per_page()
+    {
+        Lead::factory()->count(5)->create();
+
+        $response = $this->getJson('/api/leads?per_page=2&page=3');
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(1, 'data');
+        $response->assertJsonPath('meta.current_page', 3);
+        $response->assertJsonPath('meta.per_page', 2);
+        $response->assertJsonPath('meta.last_page', 3);
+    }
+
+    public function test_list_leads_breaks_created_at_ties_by_id_across_pages()
+    {
+        // Mesmo created_at em todos: sem desempate por id a ordem entre páginas não é garantida
+        $ids = Lead::factory()->count(5)->create(['created_at' => now()])->pluck('id');
+
+        $pages = collect([1, 2, 3])
+            ->flatMap(fn ($page) => $this->getJson("/api/leads?per_page=2&page={$page}")->json('data.*.id'));
+
+        $this->assertSame($ids->sortDesc()->values()->all(), $pages->all());
+    }
+
+    /**
+     * @dataProvider perPageProvider
+     */
+    public function test_list_leads_normalizes_per_page_like_crm_central($perPage, int $expected)
+    {
+        Lead::factory()->create();
+
+        $response = $this->getJson('/api/leads?per_page=' . $perPage);
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('meta.per_page', $expected);
+    }
+
+    public function perPageProvider(): array
+    {
+        return [
+            'acima do máximo' => [500, 100],
+            'zero' => [0, 50],
+            'texto' => ['abc', 50],
+            'negativo' => [-5, 1],
+        ];
+    }
+
+    public function test_list_leads_invalid_page_falls_back_to_first_page()
+    {
+        Lead::factory()->count(3)->create();
+
+        $response = $this->getJson('/api/leads?page=abc');
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(3, 'data');
+        $response->assertJsonPath('meta.current_page', 1);
+    }
+
+    public function test_list_leads_page_beyond_last_returns_empty_data()
+    {
+        Lead::factory()->count(3)->create();
+
+        $response = $this->getJson('/api/leads?page=99');
+
+        $response->assertStatus(200);
+        $response->assertJsonCount(0, 'data');
+        $response->assertJsonPath('meta.current_page', 99);
+        $response->assertJsonPath('meta.total', 3);
+        $response->assertJsonPath('meta.last_page', 1);
+    }
+
+    public function test_list_leads_meta_total_respects_filters()
+    {
+        Lead::factory()->count(3)->create(['status' => 'WON']);
+        Lead::factory()->count(2)->create(['status' => 'NEW']);
+
+        $response = $this->getJson('/api/leads?status=WON&per_page=2');
+
+        $response->assertJsonCount(2, 'data');
+        $response->assertJsonPath('meta.total', 3);
+        $response->assertJsonPath('meta.last_page', 2);
+    }
+
     public function test_can_filter_leads_by_status()
     {
         Lead::factory()->count(2)->create(['status' => 'QUALIFIED']);
