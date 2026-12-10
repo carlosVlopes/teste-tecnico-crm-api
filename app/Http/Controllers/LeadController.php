@@ -85,12 +85,23 @@ class LeadController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        // Leads ganhos ou perdidos não podem mais mudar de status
-        if ($lead->status != $request->status && in_array($lead->status, ['WON', 'LOST'])) {
-            return response()->json(['message' => 'Não é possível alterar o status de um lead finalizado'], 400);
+        // Lido antes do fill(): depois dele, isClosed() olharia o status novo
+        $wasClosed = $lead->isClosed();
+
+        $lead->fill($data);
+
+        // Leads ganhos ou perdidos só aceitam alteração em notes.
+        // getDirty() compara com o banco, então reenviar valores iguais não bloqueia.
+        $blockedChanges = array_diff(array_keys($lead->getDirty()), ['notes']);
+
+        if ($wasClosed && $blockedChanges) {
+            return response()->json([
+                'message' => 'Lead finalizado: apenas o campo notes pode ser alterado',
+                'fields' => array_values($blockedChanges),
+            ], 400);
         }
 
-        $lead->update($data);
+        $lead->save();
 
         return response()->json($lead);
     }
