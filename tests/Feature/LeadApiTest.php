@@ -31,6 +31,20 @@ class LeadApiTest extends TestCase
         ]);
     }
 
+    public function test_post_routes_are_blocked_when_api_key_is_not_configured()
+    {
+        config(['app.api_key' => null]);
+
+        $response = $this->withHeaders(['X-Api-Key' => ''])
+            ->postJson('/api/leads', [
+                'name' => 'Sem Chave',
+                'email' => 'sem.chave@example.com',
+                'source' => 'WEBSITE',
+            ]);
+
+        $response->assertStatus(401);
+    }
+
     public function test_can_list_leads()
     {
         Lead::factory()->count(3)->create();
