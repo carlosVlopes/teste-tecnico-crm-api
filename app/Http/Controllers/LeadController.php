@@ -11,6 +11,10 @@ use Illuminate\Validation\Rule;
 
 class LeadController extends Controller
 {
+    private const DEFAULT_PER_PAGE = 50;
+
+    private const MAX_PER_PAGE = 100;
+
     public function index(Request $request)
     {
         $query = Lead::query();
@@ -29,7 +33,9 @@ class LeadController extends Controller
                 ->orWhere('company', 'like', '%' . $request->search . '%');
         }
 
-        $leads = $query->orderBy('created_at', 'desc')->get();
+        $leads = $query->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate($this->perPage($request));
 
         $summary = [];
         foreach (Lead::STATUSES as $status) {
@@ -37,10 +43,31 @@ class LeadController extends Controller
         }
 
         return response()->json([
-            'data' => $leads,
-            'total' => $leads->count(),
+            'data' => $leads->items(),
+            'meta' => [
+                'current_page' => $leads->currentPage(),
+                'per_page' => $leads->perPage(),
+                'total' => $leads->total(),
+                'last_page' => $leads->lastPage(),
+            ],
+            'total' => $leads->total(),
             'summary' => $summary,
         ]);
+    }
+
+    /**
+     * Mesmo comportamento do /leads do CRM central: padrão 50, máximo 100,
+     * valor inválido ou zero volta para o padrão e negativo vira 1.
+     */
+    private function perPage(Request $request): int
+    {
+        $perPage = $request->query('per_page');
+
+        if (!is_numeric($perPage) || (int) $perPage === 0) {
+            return self::DEFAULT_PER_PAGE;
+        }
+
+        return max(1, min(self::MAX_PER_PAGE, (int) $perPage));
     }
 
     public function show($id)
