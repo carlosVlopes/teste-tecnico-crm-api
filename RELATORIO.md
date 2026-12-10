@@ -219,19 +219,20 @@
         * Como a API é utilizada em dashboard, deixei as messages no retorno em pt-br
     
 Esses foram alguns pontos que verifique e desenvolvi o ajuste, encontrei muitos outros pontos para melhoria ou correção, mas como a data de entrega é hoje 10/12 não consegui realizar todos os ajustes, segue abaixo outros pontos para melhoria ou correção:
-    * Sync de leads do CRM central não está puxando todos os leads das páginas disponiveis
-    * Sync de leads sem timeout, retry e logs 
-    * Lead externo apagado localmente volta no proximo sync
-    * O summary do /leads esta fazendo querys para pegar as quantidades, da para colocar um groupBy
-    * No banco de dados o email e external_id esta sem chave unique
-    * Source no PUT não esta sendo validado 
-    * Um novo filtro no /leads, colocar um orderby para o dashboard conseguir ordenar pelo campo necessario
-    * Um versionamento para a API seria muito bom para evitar erros de deploy ao implementar uma nova funcionalidade, exemplo: pagination no /leads (api/v1, api/v2)
-    * Verificaria a possibilidade de um Webhook com a CRM central e manteria o sync uma vez ao dia para conferir  
+
+    - Sync de leads do CRM central não está puxando todos os leads das páginas disponiveis
+    - Sync de leads sem timeout, retry e logs 
+    - Lead externo apagado localmente volta no proximo sync
+    - O summary do /leads esta fazendo querys para pegar as quantidades, da para colocar um groupBy
+    - No banco de dados o email e external_id esta sem chave unique
+    - Source no PUT não esta sendo validado 
+    - Um novo filtro no /leads, colocar um orderby para o dashboard conseguir ordenar pelo campo necessario
+    - Um versionamento para a API seria muito bom para evitar erros de deploy ao implementar uma nova funcionalidade, exemplo: pagination no /leads (api/v1, api/v2)
+    - Verificaria a possibilidade de um Webhook com a CRM central e manteria o sync uma vez ao dia para conferir  
 
 ## Algumas dúvidas
-    * Lead apagado localmente deve continuar apagado após o sync?
-    * O dashboard depende de receber a lista inteira? pois com o pagination iria quebrar.
-    * Exigir APP_API_KEY nas routes de GET?
-    * Como tratar o lead duplicado entre o POST e o sync?
-    * Adicionei o Redis para Cache, teria que verificar se é possivel na estrutura do projeto.
+    - Lead apagado localmente deve continuar apagado após o sync?
+    - O dashboard depende de receber a lista inteira? pois com o pagination iria quebrar.
+    - Exigir APP_API_KEY nas routes de GET?
+    - Como tratar o lead duplicado entre o POST e o sync?
+    - Adicionei o Redis para Cache, teria que verificar se é possivel na estrutura do projeto.
