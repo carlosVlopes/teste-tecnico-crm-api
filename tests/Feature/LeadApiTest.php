@@ -385,6 +385,127 @@ class LeadApiTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public static function closedStatusProvider(): array
+    {
+        return [
+            'won' => ['WON'],
+            'lost' => ['LOST'],
+        ];
+    }
+
+    /**
+     * @dataProvider closedStatusProvider
+     */
+    public function test_closed_lead_cannot_change_status(string $closedStatus)
+    {
+        $this->fakeCrmLookups();
+
+        $lead = Lead::factory()->create(['status' => $closedStatus]);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'status' => 'CONTACTED',
+        ]);
+
+        $response->assertStatus(400);
+        $this->assertDatabaseHas('leads', ['id' => $lead->id, 'status' => $closedStatus]);
+    }
+
+    /**
+     * @dataProvider closedStatusProvider
+     */
+    public function test_closed_lead_accepts_update_without_status(string $closedStatus)
+    {
+        $lead = Lead::factory()->create(['status' => $closedStatus]);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'notes' => 'Cliente pediu segunda via do contrato',
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('leads', [
+            'id' => $lead->id,
+            'status' => $closedStatus,
+            'notes' => 'Cliente pediu segunda via do contrato',
+        ]);
+    }
+
+    /**
+     * @dataProvider closedStatusProvider
+     */
+    public function test_closed_lead_accepts_update_resending_same_status(string $closedStatus)
+    {
+        $this->fakeCrmLookups();
+
+        $lead = Lead::factory()->create(['status' => $closedStatus]);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'status' => $closedStatus,
+            'notes' => 'Payload completo reenviado pelo dashboard',
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('leads', [
+            'id' => $lead->id,
+            'notes' => 'Payload completo reenviado pelo dashboard',
+        ]);
+    }
+
+    /**
+     * @dataProvider closedStatusProvider
+     */
+    public function test_closed_lead_cannot_change_fields_other_than_notes(string $closedStatus)
+    {
+        $lead = Lead::factory()->create([
+            'status' => $closedStatus,
+            'name' => 'Nome Original',
+            'company' => 'Empresa Original',
+        ]);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'name' => 'Nome Novo',
+            'company' => 'Empresa Nova',
+            'notes' => 'Tentando mudar junto',
+        ]);
+
+        $response->assertStatus(400);
+        $response->assertJsonPath('fields', ['name', 'company']);
+        $this->assertDatabaseHas('leads', [
+            'id' => $lead->id,
+            'name' => 'Nome Original',
+            'company' => 'Empresa Original',
+            'notes' => $lead->notes,
+        ]);
+    }
+
+    /**
+     * @dataProvider closedStatusProvider
+     */
+    public function test_closed_lead_accepts_full_payload_with_unchanged_values(string $closedStatus)
+    {
+        $this->fakeCrmLookups();
+
+        $lead = Lead::factory()->create([
+            'status' => $closedStatus,
+            'phone' => '(11) 98765-4321',
+        ]);
+
+        $response = $this->putJson('/api/leads/' . $lead->id, [
+            'name' => $lead->name,
+            'email' => $lead->email,
+            'phone' => '(11) 98765-4321',
+            'company' => $lead->company,
+            'source' => $lead->source,
+            'status' => $closedStatus,
+            'notes' => 'Pós-venda: cliente pediu nota fiscal',
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('leads', [
+            'id' => $lead->id,
+            'notes' => 'Pós-venda: cliente pediu nota fiscal',
+        ]);
+    }
+
     public function test_sync_command_imports_leads_from_crm()
     {
         Http::fake([
