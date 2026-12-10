@@ -11,7 +11,19 @@ class Lead extends Model
 
     const STATUSES = ['NEW', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'WON', 'LOST'];
 
-    protected $guarded = [];
+    /**
+     * Campos que podem ser preenchidos pela API.
+     * external_id, raw_payload e synced_at são controlados apenas pelo leads:sync.
+     */
+    protected $fillable = [
+        'name',
+        'email',
+        'phone',
+        'company',
+        'source',
+        'status',
+        'notes',
+    ];
 
     protected $casts = [
         'synced_at' => 'datetime',

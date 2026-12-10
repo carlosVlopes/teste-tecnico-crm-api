@@ -37,7 +37,8 @@ class SyncLeads extends Command
         foreach ($leads as $item) {
             $lead = Lead::firstOrNew(['external_id' => $item['id']]);
 
-            $lead->fill([
+            $lead->forceFill([
+                'external_id' => $item['id'],
                 'name' => $item['name'],
                 'email' => $item['email'],
                 'phone' => $item['phone'],
