@@ -76,11 +76,7 @@ class LeadController extends Controller
 
     public function show($id)
     {
-        $lead = Lead::find($id);
-
-        if (!$lead) {
-            return response()->json(['message' => 'Lead não encontrado'], 404);
-        }
+        $lead = Lead::findOrFail($id);
 
         return new LeadResource($lead);
     }
@@ -98,11 +94,7 @@ class LeadController extends Controller
 
     public function update(Request $request, $id)
     {
-        $lead = Lead::find($id);
-
-        if (!$lead) {
-            return response()->json(['error' => 'Lead not found'], 404);
-        }
+        $lead = Lead::findOrFail($id);
 
         $statuses = $request->has('status') ? (new CrmApiClient())->getStatuses() : [];
 
@@ -127,7 +119,8 @@ class LeadController extends Controller
 
         if ($wasClosed && $blockedChanges) {
             return response()->json([
-                'message' => 'Lead finalizado: apenas o campo notes pode ser alterado',
+                'error' => 'lead_closed',
+                'message' => 'Lead finalizado (WON ou LOST): apenas o campo notes pode ser alterado.',
                 'fields' => array_values($blockedChanges),
             ], 400);
         }

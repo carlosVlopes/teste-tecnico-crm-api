@@ -297,6 +297,7 @@ class LeadApiTest extends TestCase
         ]);
 
         $response->assertStatus(422);
+        $response->assertJsonValidationErrors(['name' => 'O campo name é obrigatório.']);
     }
 
     public function test_create_lead_requires_valid_source()
@@ -310,7 +311,9 @@ class LeadApiTest extends TestCase
         ]);
 
         $response->assertStatus(422);
-        $response->assertJsonValidationErrors('source');
+        $response->assertJsonValidationErrors([
+            'source' => 'O valor informado em source é inválido. Valores aceitos: WEBSITE, INSTAGRAM, WHATSAPP.',
+        ]);
     }
 
     public function test_can_update_lead()
@@ -393,7 +396,9 @@ class LeadApiTest extends TestCase
         ]);
 
         $response->assertStatus(422);
-        $response->assertJsonValidationErrors('status');
+        $response->assertJsonValidationErrors([
+            'status' => 'O valor informado em status é inválido. Valores aceitos: NEW, CONTACTED, QUALIFIED, PROPOSAL, WON, LOST.',
+        ]);
     }
 
     public function test_create_lead_with_valid_status()
@@ -499,7 +504,9 @@ class LeadApiTest extends TestCase
         ]);
 
         $response->assertStatus(422);
-        $response->assertJsonValidationErrors('status');
+        $response->assertJsonValidationErrors([
+            'status' => 'O valor informado em status é inválido. Valores aceitos: NEW, CONTACTED, QUALIFIED, PROPOSAL, WON, LOST.',
+        ]);
         $this->assertDatabaseHas('leads', ['id' => $lead->id, 'status' => 'NEW']);
     }
 

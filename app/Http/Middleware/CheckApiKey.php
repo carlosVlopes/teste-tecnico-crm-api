@@ -20,7 +20,10 @@ class CheckApiKey
         $given_api_key = $request->header('X-Api-Key');
 
         if (empty($expected_api_key) || !is_string($given_api_key) || !hash_equals($expected_api_key, $given_api_key)) {
-            return response()->json(['message' => 'Unauthorized'], 401);
+            return response()->json([
+                'error' => 'unauthorized',
+                'message' => 'API key inválida ou não informada.',
+            ], 401);
         }
 
         return $next($request);
